@@ -1,0 +1,85 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            export RELEASE_BASE="origin/${{ github.base_ref }}"
+          fi
+          make release-version
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: make lint
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: "3.10" }
+          - { os: ubuntu-24.04, python: "3.15" }
+          - { os: macos-latest, python: "3.15" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: make test
+
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: make build
+      - run: uvx --from dist/*.whl golden-run --version
+
+  # The repos this tool was made from, with the recordings they already have.
+  real-cpp:
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sanitizer runtime for clang
+        if: matrix.cxx == 'clang++'
+        run: dpkg -s libclang-rt-18-dev >/dev/null 2>&1 || (sudo apt-get update -q && sudo apt-get install -y -q libclang-rt-18-dev)
+      - env:
+          CXX: ${{ matrix.cxx }}
+        run: scripts/try-real-repos.sh cpp98 cpp98-00 cpp98-01 cpp98-02 cpp98-03 cpp98-04 cpp98-05 cpp98-06 cpp98-07 cpp98-08
+
+  real-python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - run: pip install build==1.2.2 matplotlib==3.9.2 numpy==1.26.4 pandas==2.2.3 pillow==11.0.0 tqdm==4.67.1
+      - run: scripts/try-real-repos.sh python-data python-data-0 python-data-1 python-data-2 python-data-3 python-data-4
