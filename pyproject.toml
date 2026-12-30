@@ -1,0 +1,37 @@
+[project]
+name = "golden-run"
+description = "Run programs and compare what they do with a recording. Any language, one file, no dependencies."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dynamic = ["version"]
+
+[project.scripts]
+golden-run = "golden_run:main"
+
+[project.urls]
+Repository = "https://github.com/manuel-software/golden-run"
+
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["golden_run"]
+
+[tool.setuptools.dynamic]
+version = { attr = "golden_run.__version__" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.basedpyright]
+include = ["golden_run.py", "tests"]
+pythonVersion = "3.10"
+typeCheckingMode = "strict"
+reportAny = "error"
